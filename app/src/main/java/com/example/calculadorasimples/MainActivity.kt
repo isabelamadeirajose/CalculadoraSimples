@@ -3,147 +3,220 @@ package com.example.calculadorasimples
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+
+val Verde       = Color(0xFF39FF14)
+val CinzaBtn    = Color(0xFF1E1E1E)
+val VerdeEscuro = Color(0xFF003300)
+val FundoApp    = Color(0xFF0A0A0A)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        setContent {
-            Calculadora()
-        }
+        setContent { Calculadora() }
     }
 }
 
 @Composable
 fun Calculadora() {
-    var display by remember { mutableStateOf("0") }
-    var numero1 by remember { mutableStateOf(0.0) }
-    var operacao by remember {mutableStateOf("")}
+    var display    by remember { mutableStateOf("0") }
+    var expressao  by remember { mutableStateOf("") }
+    var numero1    by remember { mutableStateOf(0.0) }
+    var operacao   by remember { mutableStateOf("") }
+    var novoNumero by remember { mutableStateOf(true) }
+
+    fun apertarNumero(n: String) {
+        display = if (novoNumero) n else display + n
+        novoNumero = false
+    }
+
+    fun apertarVirgula() {
+        if (novoNumero) { display = "0,"; novoNumero = false; return }
+        if (!display.contains(",")) display += ","
+    }
+
+    fun apertarOperador(op: String, simbolo: String) {
+        numero1 = display.replace(",", ".").toDoubleOrNull() ?: 0.0
+        operacao = op
+        expressao = "$display $simbolo"
+        novoNumero = true
+    }
+
+    fun calcular() {
+        val numero2 = display.replace(",", ".").toDoubleOrNull() ?: 0.0
+        val resultado = when (operacao) {
+            "+" -> numero1 + numero2
+            "-" -> numero1 - numero2
+            "*" -> numero1 * numero2
+            "/" -> if (numero2 != 0.0) numero1 / numero2 else 0.0
+            else -> numero2
+        }
+        expressao = "$expressao $display ="
+        val str = if (resultado % 1 == 0.0) resultado.toLong().toString() else resultado.toString()
+        display = str.replace(".", ",")
+        operacao = ""
+        novoNumero = true
+    }
+
+    fun porcentagem() {
+        val v = display.replace(",", ".").toDoubleOrNull() ?: 0.0
+        val r = v / 100.0
+        display = if (r % 1 == 0.0) r.toLong().toString() else r.toString().replace(".", ",")
+        novoNumero = true
+    }
+
+    fun apagar() {
+        if (novoNumero || display.length <= 1) { display = "0"; novoNumero = true; return }
+        display = display.dropLast(1)
+    }
+
+    fun limpar() {
+        display = "0"; expressao = ""; numero1 = 0.0; operacao = ""; novoNumero = true
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Bottom,
-        horizontalAlignment = Alignment.CenterHorizontally
-
-        ) {
-        Text(
-            text = display,
-            fontSize = 40.sp,
+            .background(FundoApp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        // Display
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
-        )
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            if (expressao.isNotEmpty()) {
+                Text(
+                    text = expressao,
+                    fontSize = 22.sp,
+                    color = Verde.copy(alpha = 0.6f),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                )
+            }
+            Text(
+                text = display,
+                fontSize = 58.sp,
+                color = Color.White,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                maxLines = 1
+            )
+        }
+
+        // Botões
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f), // controla largura da calculadora
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                BotaoCalculadora("7") { numero ->
-                    display = if (display== "0") "7" else display+"7"
-                }
-                BotaoCalculadora("8") { numero ->
-                    display = if (display== "0") "8" else display+"8"
-                }
-                BotaoCalculadora("9") { numero ->
-                    display = if (display== "0") "9" else display+"9"
-                }
-                BotaoOperador("/")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoClear("C", Modifier.weight(1f)) { limpar() }
+                BotaoOp("⌫",   Modifier.weight(1f)) { apagar() }
+                BotaoOp("%",   Modifier.weight(1f)) { porcentagem() }
+                BotaoOp("÷",   Modifier.weight(1f)) { apertarOperador("/", "÷") }
             }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                BotaoCalculadora("4") { numero ->
-                    display = if (display== "0") "4" else display+"4"
-                }
-                BotaoCalculadora("5") { numero ->
-                    display = if (display== "0") "5" else display+"5"
-                }
-                BotaoCalculadora("6") { numero ->
-                    display = if (display== "0") "6" else display+"6"
-                }
-                BotaoOperador("*")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoNum("7", Modifier.weight(1f)) { apertarNumero("7") }
+                BotaoNum("8", Modifier.weight(1f)) { apertarNumero("8") }
+                BotaoNum("9", Modifier.weight(1f)) { apertarNumero("9") }
+                BotaoOp("×",  Modifier.weight(1f)) { apertarOperador("*", "×") }
             }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                BotaoCalculadora("1") { numero ->
-                    display = if (display== "0") "1" else display+"1"
-                }
-                BotaoCalculadora("2") { numero ->
-                    display = if (display== "0") "2" else display+"2"
-                }
-                BotaoCalculadora("3") { numero ->
-                    display = if (display== "0") "3" else display+"3"
-                }
-                BotaoOperador("-"){
-                    numero1 = display.toDouble()
-                    operacao = "-"
-                    display ="0"
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoNum("4", Modifier.weight(1f)) { apertarNumero("4") }
+                BotaoNum("5", Modifier.weight(1f)) { apertarNumero("5") }
+                BotaoNum("6", Modifier.weight(1f)) { apertarNumero("6") }
+                BotaoOp("-",  Modifier.weight(1f)) { apertarOperador("-", "-") }
             }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                BotaoCalculadora("0") { numero ->
-                    display = if (display== "0") "0" else display+"0"
-                }
-                BotaoOperador("C")
-                BotaoOperador("=")
-                BotaoOperador("+")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoNum("1", Modifier.weight(1f)) { apertarNumero("1") }
+                BotaoNum("2", Modifier.weight(1f)) { apertarNumero("2") }
+                BotaoNum("3", Modifier.weight(1f)) { apertarNumero("3") }
+                BotaoOp("+",  Modifier.weight(1f)) { apertarOperador("+", "+") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotaoNum("0", Modifier.weight(2f)) { apertarNumero("0") }
+                BotaoNum(",", Modifier.weight(1f)) { apertarVirgula() }
+                BotaoOp("=",  Modifier.weight(1f)) { calcular() }
             }
         }
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
+
 @Composable
-fun BotaoCalculadora(texto: String, onClick: (String) -> Unit){
+fun BotaoNum(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressionado by interaction.collectIsPressedAsState()
     Button(
-        onClick = {onClick (texto)},
-        modifier = Modifier
-            .padding(4.dp)
-            .height(70.dp),
+        onClick = onClick,
+        modifier = modifier
+            .height(72.dp)
+            .border(1.5.dp, Verde, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            Color.LightGray
-        )
+            containerColor = if (pressionado) Verde else CinzaBtn
+        ),
+        interactionSource = interaction,
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Text(texto, fontSize = 22.sp)
+        Text(texto, fontSize = 26.sp, color = if (pressionado) Color.Black else Color.White)
     }
 }
+
 @Composable
-fun BotaoOperador(texto: String){
+fun BotaoOp(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressionado by interaction.collectIsPressedAsState()
     Button(
-        onClick = {},
-        modifier = Modifier.padding(4.dp)
-            .height(70.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF98800)
-            )
+        onClick = onClick,
+        modifier = modifier
+            .height(72.dp)
+            .border(1.5.dp, Verde, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (pressionado) Verde else VerdeEscuro
+        ),
+        interactionSource = interaction,
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Text(texto, fontSize = 22.sp, color= Color.White)
+        Text(texto, fontSize = 26.sp, color = if (pressionado) Color.Black else Verde)
     }
 }
 
-
-
+@Composable
+fun BotaoClear(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressionado by interaction.collectIsPressedAsState()
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .height(72.dp)
+            .border(1.5.dp, Color.Red, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (pressionado) Color.Red else Color(0xFF1A0000)
+        ),
+        interactionSource = interaction,
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Text(texto, fontSize = 26.sp, color = if (pressionado) Color.White else Color.Red)
+    }
+}
